@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KLUST Interactive Academic Memo Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+        :root {
+            --primary-navy: #003366; 
+            --accent-blue: #0284c7;
+            --border-gray: #e2e8f0;
+            --paper-width: 210mm;
+            --paper-height: auto;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+            background-color: #0b0f19;
+            color: #f8fafc;
+        }
+
+        /* Paper Stage Styles */
+        .paper-container {
+            background-color: #0f172a;
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .a4-page {
+            width: var(--paper-width);
+            min-height: 297mm;
+            background: #ffffff;
+            color: #1e293b;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            padding: 20mm 20mm;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .meta-table {
+            border: 1.5px solid #1e293b;
+        }
+
+        .meta-table td {
+            border: 1px solid #cbd5e1;
+            padding: 8px 14px;
+            font-size: 13px;
+        }
+
+        .meta-table .label-cell {
+            background-color: #f8fafc;
+            font-weight: 700;
+            color: #0f172a;
+            font-size: 11px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            width: 130px;
+        }
+
+        .routing-box {
+            border: 2px solid var(--primary-navy);
+            background-color: #f8fafc;
+        }
+
+        [contenteditable="true"] {
+            outline: none;
+            transition: all 0.15s ease-in-out;
+            border-radius: 4px;
+        }
+
+        body:not(.print-mode) [contenteditable="true"]:hover {
+            background-color: rgba(2, 132, 199, 0.05);
+            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+        }
+
+        body:not(.print-mode) [contenteditable="true"]:focus {
+            background-color: rgba(255, 255, 255, 1);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.4);
+            color: #000000;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        #text-toolbar {
+            opacity: 0;
+            transform: scale(0.95) translateY(10px);
+            transition: opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1), transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+        #text-toolbar.visible {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+            pointer-events: auto;
+        }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .workspace-grid {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+
+            .paper-container {
+                background: none !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+                height: auto !important;
+            }
+
+            .a4-page {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 10mm 15mm !important;
+                width: 100% !important;
+                min-height: auto !important;
+                page-break-after: avoid;
+            }
+
+            input[type="checkbox"] {
+                appearance: none !important;
+                -webkit-appearance: none !important;
+                width: 14px !important;
+                height: 14px !important;
+                border: 2px solid #000000 !important;
+                display: inline-block !important;
+                position: relative !important;
+                border-radius: 2px !important;
+            }
+
+            input[type="checkbox"]:checked::after {
+                content: "\2713" !important;
+                position: absolute !important;
+                font-size: 12px !important;
+                top: -3px !important;
+                left: 1px !important;
+                color: #000000 !important;
+                font-weight: bold !important;
+            }
+        }
+    </style>
+</head>
+<body class="overflow-hidden h-screen flex flex-col">
+
+    <!-- Top Action Navbar -->
+    <header class="no-print bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between shrink-0 shadow-lg z-50">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-sky-600 flex items-center justify-center shadow-md">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm font-semibold tracking-wider text-slate-100 uppercase">KLUST Academic Memo Workspace</h1>
+                <p class="text-xs text-slate-400">MAPSM Strategic Preparedness Console & Translation Tool</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button onclick="openGoogleDocsModal()" class="px-4 py-2 text-xs font-semibold bg-indigo-950 text-indigo-300 rounded-lg border border-indigo-800 hover:bg-indigo-900 transition flex items-center gap-2 shadow-lg shadow-indigo-950/40">
+                <svg class="w-4 h-4 text-indigo-400" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 3.5L18.5 8H14z"/>
+                </svg>
+                Export HTML / Docs
+            </button>
+            <button onclick="togglePreviewMode()" id="btn-preview-mode" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-slate-300 rounded-lg border border-slate-700 hover:bg-slate-700 transition">
+                Toggle Design Mode
+            </button>
+            <button onclick="resetToDefaults()" class="px-4 py-2 text-xs font-semibold bg-rose-950 text-rose-300 rounded-lg border border-rose-900 hover:bg-rose-900 transition">
+                Reset Builder
+            </button>
+            <button onclick="triggerSystemPrint()" class="px-5 py-2 text-xs font-bold bg-sky-600 text-white rounded-lg shadow-lg shadow-sky-600/30 hover:bg-sky-500 transition flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                Print to PDF
+            </button>
+        </div>
+    </header>
+
+    <!-- Workspace Hub Grid -->
+    <main class="workspace-grid flex flex-1 overflow-hidden">
+        
+        <!-- Sidebar Customizer Panel -->
+        <aside class="no-print w-80 bg-slate-900 border-r border-slate-800 overflow-y-auto flex flex-col gap-6 p-5 shrink-0">
+            <!-- Strategic Upgrade Banner -->
+            <div class="bg-slate-950 rounded-xl p-4 border border-emerald-900/30 shadow-inner">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-semibold text-slate-400">Curriculum Tech Status</span>
+                    <span class="px-2 py-0.5 text-[10px] bg-emerald-950 text-emerald-400 rounded-full font-bold border border-emerald-900/30">UPGRADE</span>
+                </div>
+                <div class="text-sm font-semibold text-slate-200">AI Framework Synthesis Required</div>
+                <div class="mt-2 text-xs text-slate-400 leading-relaxed">
+                    Bridging AI-generative software models with dynamic 3D prototyping hardware to ensure elite academic standings.
+                </div>
+            </div>
+
+            <!-- Sync Metadata Controls -->
+            <div class="space-y-4">
+                <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sync Metadata</h3>
+                
+                <div>
+                    <label class="block text-[11px] text-slate-500 mb-1">Reference No.</label>
+                    <input id="input-ref" type="text" value="KLUST/FABE/2026/TECH-09" oninput="updateDocumentField('doc-ref-no', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-200 focus:border-sky-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] text-slate-500 mb-1">From (Sender Dept)</label>
+                    <input id="input-from" type="text" value="Head of Architecture Program, Faculty of Architecture and Built Environment (FABE)" oninput="updateDocumentField('doc-from', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-200 focus:border-sky-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] text-slate-500 mb-1">Cc / Carbon Copy</label>
+                    <input id="input-cc" type="text" value="Dean of FABE, Procurement Department, Academic Committee" oninput="updateDocumentField('doc-cc', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-200 focus:border-sky-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] text-slate-500 mb-1">Date</label>
+                    <input id="input-date" type="text" value="June 4, 2026" oninput="updateDocumentField('doc-date', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-200 focus:border-sky-500 outline-none">
+                </div>
+            </div>
+
+            <!-- Interactive Recipient List Config -->
+            <div class="space-y-3">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Recipients (To)</h3>
+                    <button onclick="addRecipient()" class="text-[10px] text-sky-400 hover:text-sky-300 font-bold transition flex items-center gap-1">
+                        <span>+ Add Recipient</span>
+                    </button>
+                </div>
+                <div id="sidebar-recipients-container" class="space-y-3">
+                    <!-- Injected dynamically -->
+                </div>
+            </div>
+
+            <!-- Interactive Core Signees -->
+            <div class="space-y-3 pt-3 border-t border-slate-800">
+                <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Signatories</h3>
+                
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-2">
+                    <span class="text-[10px] font-bold text-slate-400">PREPARED BY / 提交人</span>
+                    <input type="text" id="signer-prepared-name" value="[Your Name]" placeholder="Name" oninput="updateSigners()" class="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-200 outline-none">
+                    <input type="text" id="signer-prepared-title" value="Head of Architecture Program, FABE" placeholder="Title" oninput="updateSigners()" class="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-400 outline-none">
+                </div>
+
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-2">
+                    <span class="text-[10px] font-bold text-slate-400">RECOMMENDED BY / 建议批准人</span>
+                    <input type="text" id="signer-rec-name" value="Prof. Dr. Huam Hon Tat" placeholder="Name" oninput="updateSigners()" class="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-200 outline-none">
+                    <input type="text" id="signer-rec-title" value="Deputy Vice-Chancellor (Academic), KLUST" placeholder="Title" oninput="updateSigners()" class="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-400 outline-none">
+                </div>
+            </div>
+
+            <!-- Display Controls -->
+            <div class="space-y-2">
+                <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Print Margin Adjustment</h3>
+                <select id="margin-selector" onchange="adjustMargins(this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-300 focus:border-sky-500 outline-none">
+                    <option value="15mm">Narrow (15mm)</option>
+                    <option value="20mm" selected>Standard (20mm)</option>
+                    <option value="25.4mm">Academic (1.0 in / 25.4mm)</option>
+                </select>
+            </div>
+
+            <div class="mt-auto pt-4 border-t border-slate-800">
+                <button onclick="addCustomJustificationPoint()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded-lg border border-slate-700 text-xs font-bold transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                    New Justification Block
+                </button>
+            </div>
+        </aside>
+
+        <!-- Paper Canvas Viewport -->
+        <section class="paper-container flex-1 overflow-y-auto p-8 flex justify-center items-start relative">
+            
+            <!-- Context-Aware Text Styling Popup -->
+            <div id="text-toolbar" class="fixed bg-slate-900 border border-slate-700 rounded-lg shadow-2xl px-2 py-1.5 flex items-center gap-1 z-50 text-white">
+                <button onclick="formatSelectedText('bold')" class="p-1 px-2.5 rounded text-xs font-extrabold hover:bg-slate-800 transition" title="Bold">B</button>
+                <button onclick="formatSelectedText('italic')" class="p-1 px-2.5 rounded text-xs italic hover:bg-slate-800 transition" title="Italic">I</button>
+                <div class="w-px h-4 bg-slate-700 mx-1"></div>
+                <button onclick="formatSelectedText('backColor', '#fef08a')" class="p-1 px-2 rounded text-xs text-yellow-500 hover:bg-slate-800 transition flex items-center gap-1" title="Highlight Yellow">
+                    <span>✏️</span><span class="text-[9px] text-slate-400">HL</span>
+                </button>
+                <button onclick="formatSelectedText('removeFormat')" class="p-1 px-2 rounded text-xs text-slate-400 hover:bg-slate-800 transition" title="Clear Style">🧹</button>
+            </div>
+
+            <!-- Virtual A4 Sheet Document -->
+            <div class="a4-page relative" id="memo-paper">
+                
+                <!-- Academic Logo Header / Fallback-enabled -->
+                <div class="flex justify-center mb-6">
+                    <img id="academic-letterhead" 
+                         src="https://raw.githubusercontent.com/rizalhusin-klust/klust-images/main/KLUST%20letterhead%2001.png" 
+                         onerror="handleLetterheadError()" 
+                         alt="KLUST Letterhead" 
+                         class="w-full max-h-24 object-contain">
+                    <div id="fallback-letterhead" class="hidden w-full text-center border-b-2 border-slate-900 pb-4">
+                        <div class="flex items-center justify-center gap-3">
+                            <div class="w-12 h-12 bg-[#003366] text-white flex items-center justify-center font-serif text-2xl font-bold rounded-md">K</div>
+                            <div class="text-left">
+                                <h2 class="text-lg font-bold tracking-tight text-[#003366] font-serif leading-none">KUALA LUMPUR UNIVERSITY OF SCIENCE & TECHNOLOGY</h2>
+                                <p class="text-[9px] uppercase tracking-wider text-slate-600 font-sans font-bold">Faculty of Architecture and Built Environment (FABE)</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Structured Memo Metadata Table -->
+                <table class="meta-table w-full mb-6">
+                    <tbody>
+                        <tr>
+                            <td class="label-cell">Reference No.</td>
+                            <td class="value-cell" contenteditable="true" id="doc-ref-no" oninput="syncSidebarField('input-ref', this.innerText)">KLUST/FABE/2026/TECH-09</td>
+                        </tr>
+                        <tr>
+                            <td class="label-cell">To</td>
+                            <td class="value-cell" id="doc-to-cell">
+                                <div id="doc-recipients-container" class="space-y-2">
+                                    <!-- Injected dynamically -->
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="label-cell">From</td>
+                            <td class="value-cell" contenteditable="true" id="doc-from" oninput="syncSidebarField('input-from', this.innerText)">Head of Architecture Program, Faculty of Architecture and Built Environment (FABE)</td>
+                        </tr>
+                        <tr>
+                            <td class="label-cell">Cc</td>
+                            <td class="value-cell font-medium" contenteditable="true" id="doc-cc" oninput="syncSidebarField('input-cc', this.innerText)">Dean of FABE, Procurement Department, Academic Committee</td>
+                        </tr>
+                        <tr>
+                            <td class="label-cell">Date</td>
+                            <td class="value-cell" contenteditable="true" id="doc-date" oninput="syncSidebarField('input-date', this.innerText)">June 4, 2026</td>
+                        </tr>
+                        <tr>
+                            <td class="label-cell">Subject</td>
+                            <td class="value-cell font-bold" contenteditable="true" id="doc-subject">
+                                REQUEST FOR BUDGET ALLOCATION FOR PROCUREMENT OF INDUSTRIAL 3D PRINTER TO INTEGRATE ADVANCED AI ARCHITECTURAL DESIGN METHODOLOGIES
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Action Routing Boxes -->
+                <div class="routing-box rounded p-3 px-5 mb-6 grid grid-cols-2 gap-3">
+                    <label class="flex items-center gap-2.5 text-xs font-bold text-slate-950 cursor-pointer">
+                        <input type="checkbox" class="w-4 h-4 rounded accent-sky-800">
+                        For Action / 执行
+                    </label>
+                    <label class="flex items-center gap-2.5 text-xs font-bold text-sky-900 cursor-pointer">
+                        <input type="checkbox" checked class="w-4 h-4 rounded accent-sky-800">
+                        For Approval / 签批
+                    </label>
+                    <label class="flex items-center gap-2.5 text-xs font-bold text-slate-950 cursor-pointer">
+                        <input type="checkbox" class="w-4 h-4 rounded accent-sky-800">
+                        For Review / 审阅
+                    </label>
+                    <label class="flex items-center gap-2.5 text-xs font-bold text-slate-950 cursor-pointer">
+                        <input type="checkbox" class="w-4 h-4 rounded accent-sky-800">
+                        For Feedback / 反馈意见
+                    </label>
+                </div>
+
+                <!-- Document Narrative & Content Sections -->
+                <div class="space-y-4">
+                    <div contenteditable="true" id="salutation-section">
+                        <!-- Recipient salutations generated automatically -->
+                    </div>
+
+                    <div class="border-l-4 border-sky-800 pl-3 py-0.5">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-sky-950" contenteditable="true">1. Intention & Objectives / 目的与目标</h4>
+                    </div>
+
+                    <div class="space-y-1.5" contenteditable="true" id="doc-intention">
+                        <p class="text-xs leading-relaxed text-slate-800 text-justify">
+                            The primary purpose of this memorandum is to formally request approval and budget allocation for the procurement of a high-performance, industrial-grade 3D Printer for the Faculty of Architecture and Built Environment (FABE). This acquisition is strategically designed to complement our newly updated curriculum, which integrates advanced Artificial Intelligence (AI) generative design methodologies with physical prototyping, thereby ensuring our students gain cutting-edge competencies aligned with future industry standards.
+                        </p>
+                        <p class="text-xs leading-relaxed text-slate-500 text-justify">
+                            本备忘录的核心目的是正式申请批准并拨款为建筑与建造环境学院 (FABE) 采购一台高性能、工业级的 3D 打印机。此项采购旨在战略性地配合我们最新升级的课程体系——该课程将先进的人工智能 (AI) 生成式设计方法论与实体原型制作深度融合，从而确保我们的学生掌握与未来行业标准接轨的前沿核心竞争力。
+                        </p>
+                    </div>
+
+                    <div class="border-l-4 border-sky-800 pl-3 py-0.5">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-sky-950" contenteditable="true">2. Strategic & Operational Justifications / 战略与运作合理性分析</h4>
+                    </div>
+
+                    <div contenteditable="true">
+                        <p class="text-xs leading-relaxed text-slate-800 text-justify mb-3">
+                            This deployment is backed by modern institutional tech standards and progressive business points of view:
+                        </p>
+                    </div>
+
+                    <!-- Dynamic Justification List -->
+                    <ul class="space-y-4" id="justification-list">
+                        <li class="flex gap-2 relative group">
+                            <span class="text-sky-800 text-xs mt-0.5 select-none">■</span>
+                            <div class="space-y-1 w-full">
+                                <p class="text-xs text-slate-800 leading-relaxed text-justify" contenteditable="true">
+                                    <strong>Pedagogical Evolution & AI Synthesis:</strong> Modern architecture has rapidly shifted toward AI-driven conceptualization. Integrating a 3D printer bridges the gap between digital AI-generated assets and physical structural reality, upgrading student skillsets from purely theoretical rendering to advanced additive manufacturing methods.
+                                </p>
+                                <p class="text-xs text-slate-500 leading-relaxed text-justify" contenteditable="true">
+                                    <strong>教学演进与 AI 融合：</strong>现代建筑学已迅速转向由人工智能驱动的概念设计。引入 3D 打印机能够有效架起数字端 AI 生成资产与物理实体结构之间的桥梁，将学生的技能从单纯的理论渲染图升级为先进的增材制造技术。
+                                </p>
+                            </div>
+                            <button onclick="this.parentNode.remove()" class="no-print absolute -right-6 top-0 opacity-0 group-hover:opacity-100 text-rose-500 text-xs font-bold hover:text-rose-700 transition" title="Delete Point">×</button>
+                        </li>
+                        <li class="flex gap-2 relative group">
+                            <span class="text-sky-800 text-xs mt-0.5 select-none">■</span>
+                            <div class="space-y-1 w-full">
+                                <p class="text-xs text-slate-800 leading-relaxed text-justify" contenteditable="true">
+                                    <strong>Short-Term Academic & Skills Enhancement:</strong> Providing immediate access to physical prototyping equipment empowers students to test complex structural physics generated by AI models. This shortens the design-to-validation loop, substantially upgrading student portfolio quality and technical mastery before upcoming graduation showcases.
+                                </p>
+                                <p class="text-xs text-slate-500 leading-relaxed text-justify" contenteditable="true">
+                                    <strong>短期学术与技能提升：</strong>提供即时可用的实体原型制作设备，使学生能够亲自验证 AI 模型生成的复杂结构物理特性。这缩短了从设计到验证的循环周期，在即将到来的毕业展前，大幅提升学生作品集的质量和技术熟练度。
+                                </p>
+                            </div>
+                            <button onclick="this.parentNode.remove()" class="no-print absolute -right-6 top-0 opacity-0 group-hover:opacity-100 text-rose-500 text-xs font-bold hover:text-rose-700 transition" title="Delete Point">×</button>
+                        </li>
+                        <li class="flex gap-2 relative group">
+                            <span class="text-sky-800 text-xs mt-0.5 select-none">■</span>
+                            <div class="space-y-1 w-full">
+                                <p class="text-xs text-slate-800 leading-relaxed text-justify" contenteditable="true">
+                                    <strong>Long-Term University Image & Brand Equity:</strong> Investing in next-generation design infrastructure establishes KLUST as a forward-thinking, tech-driven pioneer in architectural education. This technological edge serves as a powerful marketing asset, enhancing institutional prestige, attracting premium student enrollments, and boosting long-term tuition revenue.
+                                </p>
+                                <p class="text-xs text-slate-500 leading-relaxed text-justify" contenteditable="true">
+                                    <strong>长期学校形象与品牌资产：</strong>投资下一代设计基础设施可将 KLUST 确立为建筑学教育中具有前瞻性、技术驱动的先驱者。这种技术优势将成为强有力的招生营销资产，能显著提升学校的名望，吸引优质生源，进而促进长期的学费收入增长。
+                                </p>
+                            </div>
+                            <button onclick="this.parentNode.remove()" class="no-print absolute -right-6 top-0 opacity-0 group-hover:opacity-100 text-rose-500 text-xs font-bold hover:text-rose-700 transition" title="Delete Point">×</button>
+                        </li>
+                    </ul>
+
+                    <div class="pt-2" contenteditable="true" id="sign-off-section">
+                        <p class="text-xs font-bold text-slate-800">Thank you for your timely consideration and strategic backing of this technology optimization proposal.</p>
+                        <p class="text-[11px] text-slate-500 mt-1">衷心感谢您对此项技术优化提案的及时关怀与战略性支持。</p>
+                    </div>
+
+                    <!-- Signatories Workflow Section -->
+                    <div id="signatures-grid" class="grid grid-cols-2 gap-x-8 gap-y-10 pt-6 page-break-avoid">
+                        <!-- Generated dynamically by script -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Export & Integration Modal -->
+    <div id="google-docs-modal" class="no-print fixed inset-0 bg-slate-950/80 flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl flex flex-col gap-4 relative">
+            <button onclick="closeGoogleDocsModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition text-lg">&times;</button>
+            <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 3.5L18.5 8H14z"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-100 uppercase tracking-wider">Workspace Output Export</h2>
+                    <p class="text-xs text-slate-400">Save workspace content or copy structured source HTML</p>
+                </div>
+            </div>
+            <div class="space-y-4 my-2 text-xs">
+                <div class="bg-indigo-950/30 border border-indigo-900/40 p-4 rounded-lg flex flex-col gap-3">
+                    <span class="font-semibold text-indigo-300 block text-sm">💡 Production-Grade Clean HTML Code</span>
+                    <p class="text-slate-400 leading-relaxed text-xs">Generate and copy the clean academic document's code. This can be pasted into any text processor, file, or HTML-compatible editor to maintain exact font, layout, and table styles.</p>
+                    <button onclick="copyCleanHtmlToClipboard()" class="self-start px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded font-bold transition flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                        Copy Clean Document HTML
+                    </button>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-2 border-t border-slate-800 pt-4">
+                <button onclick="closeGoogleDocsModal()" class="px-4 py-2 text-slate-400 hover:text-white transition">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Toast Alert -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-2xl transition-all duration-300 opacity-0 pointer-events-none transform translate-y-2 z-[100] flex items-center gap-2">
+        <svg class="w-5 h-5 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+        <span id="toast-message" class="text-xs font-semibold">Workspace state saved!</span>
+    </div>
+
+    <script>
+        let designModeActive = true;
+        
+        // Base recipients setup
+        let recipients = [
+            { name: "Prof. Dr. David Ngo Chek Ling", title: "President & Vice-Chancellor" },
+            { name: "Prof. Chen Xiaoyun", title: "Board Chairman" }
+        ];
+
+        // Layout Toggle Strategy
+        function togglePreviewMode() {
+            designModeActive = !designModeActive;
+            const btn = document.getElementById('btn-preview-mode');
+            
+            if (designModeActive) {
+                document.body.classList.remove('print-mode');
+                btn.textContent = "Toggle Design Mode";
+            } else {
+                document.body.classList.add('print-mode');
+                btn.textContent = "Toggle Outline Mode";
+            }
+        }
+
+        // Field sync framework
+        function updateDocumentField(id, val) {
+            const el = document.getElementById(id);
+            if (el) el.innerText = val;
+        }
+
+        function syncSidebarField(sidebarId, val) {
+            const el = document.getElementById(sidebarId);
+            if (el) el.value = val;
+        }
+
+        // Add dynamic Recipient node
+        function addRecipient() {
+            recipients.push({
+                name: "New Recipient Name",
+                title: "Academic Title / Office Role"
+            });
+            renderRecipients();
+            showToast("Added new recipient to routing workflow.");
+        }
+
+        // Delete specific Recipient node
+        function deleteRecipient(index) {
+            if (recipients.length <= 1) {
+                showToast("The document must have at least one recipient.", true);
+                return;
+            }
+            recipients.splice(index, 1);
+            renderRecipients();
+            showToast("Removed recipient.");
+        }
+
+        function updateRecipient(index, field, value) {
+            recipients[index][field] = value;
+            renderRecipients();
+        }
+
+        // Updates custom signatory fields from Sidebar
+        function updateSigners() {
+            renderRecipients(); // Re-renders the signatures-grid utilizing live signer inputs
+        }
+
+        // Main Document Rendering Loop
+        function renderRecipients() {
+            const sidebarContainer = document.getElementById('sidebar-recipients-container');
+            const docContainer = document.getElementById('doc-recipients-container');
+            const signaturesGrid = document.getElementById('signatures-grid');
+            
+            sidebarContainer.innerHTML = '';
+            docContainer.innerHTML = '';
+            signaturesGrid.innerHTML = '';
+
+            // Handle Salutations dynamically
+            const salutationSection = document.getElementById('salutation-section');
+            let salutationEn = "Dear " + recipients.map(r => r.name.split(',')[0].trim()).join(' and ') + ",";
+            let salutationCn = "尊敬的 " + recipients.map(r => {
+                const parts = r.name.split(' ');
+                return parts[parts.length - 1] || "领导";
+            }).join(' 及 ') + " 领导:";
+            
+            salutationSection.innerHTML = `
+                <p class="font-bold text-[14px]">${salutationEn}</p>
+                <p class="text-xs text-slate-500 mt-1">${salutationCn}</p>
+            `;
+
+            // Setup dynamic Prepared signatory block
+            const prepName = document.getElementById('signer-prepared-name').value || "[Your Name]";
+            const prepTitle = document.getElementById('signer-prepared-title').value || "Head of Architecture Program, FABE";
+
+            const preparedByBlock = document.createElement('div');
+            preparedByBlock.className = 'flex flex-col justify-between h-[155px]';
+            preparedByBlock.innerHTML = `
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider h-8">Prepared by / 提交人:</p>
+                <div class="h-12"></div>
+                <div class="border-t border-dashed border-slate-400 pt-1.5 mt-auto">
+                    <p class="text-xs font-bold text-slate-800">${prepName}</p>
+                    <p class="text-[10px] text-slate-500">${prepTitle}</p>
+                </div>
+            `;
+            signaturesGrid.appendChild(preparedByBlock);
+
+            // Setup dynamic Recommended signatory block
+            const recName = document.getElementById('signer-rec-name').value || "Prof. Dr. Huam Hon Tat";
+            const recTitle = document.getElementById('signer-rec-title').value || "Deputy Vice-Chancellor (Academic), KLUST";
+
+            const recommendedBlock = document.createElement('div');
+            recommendedBlock.className = 'flex flex-col justify-between h-[155px]';
+            recommendedBlock.innerHTML = `
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider h-8">Recommended for Approval by / 建议批准:</p>
+                <div class="h-12"></div>
+                <div class="border-t border-dashed border-slate-400 pt-1.5 mt-auto">
+                    <p class="text-xs font-bold text-slate-800">${recName}</p>
+                    <p class="text-[10px] text-slate-500">${recTitle}</p>
+                </div>
+            `;
+            signaturesGrid.appendChild(recommendedBlock);
+
+            // Print each recipient's details and corresponding signatory card
+            recipients.forEach((recipient, index) => {
+                // Sidebar controls card
+                const sidebarItem = document.createElement('div');
+                sidebarItem.className = 'bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2 relative group';
+                sidebarItem.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-slate-400">Recipient #${index + 1}</span>
+                        <button onclick="deleteRecipient(${index})" class="text-[10px] text-rose-500 hover:text-rose-400 font-bold transition">Delete</button>
+                    </div>
+                    <input type="text" value="${recipient.name}" oninput="updateRecipient(${index}, 'name', this.value)" placeholder="Name" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:border-sky-500">
+                    <input type="text" value="${recipient.title}" oninput="updateRecipient(${index}, 'title', this.value)" placeholder="Title" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-400 outline-none focus:border-sky-500">
+                `;
+                sidebarContainer.appendChild(sidebarItem);
+
+                // Document Metadata cell items
+                const docItem = document.createElement('div');
+                docItem.className = 'recipient-doc-item';
+                if (index > 0) docItem.classList.add('mt-2', 'pt-2', 'border-t', 'border-slate-100');
+                docItem.innerHTML = `<strong>${recipient.name}</strong><br><span class="text-slate-500 text-xs">${recipient.title}</span>`;
+                docContainer.appendChild(docItem);
+
+                // Document Signatory confirmation card
+                const approvedBlock = document.createElement('div');
+                approvedBlock.className = 'flex flex-col justify-between h-[155px]';
+                approvedBlock.innerHTML = `
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider h-8">Approved by / 批准人 (${index + 1}):</p>
+                    <div class="h-12"></div>
+                    <div class="border-t border-dashed border-slate-400 pt-1.5 mt-auto">
+                        <p class="text-xs font-bold text-slate-800">${recipient.name}</p>
+                        <p class="text-[10px] text-slate-500">${recipient.title}, KLUST</p>
+                    </div>
+                `;
+                signaturesGrid.appendChild(approvedBlock);
+            });
+        }
+
+        // Margin adjustor selector
+        function adjustMargins(size) {
+            const paper = document.getElementById('memo-paper');
+            paper.style.paddingLeft = size;
+            paper.style.paddingRight = size;
+        }
+
+        // Add dynamic justification items
+        function addCustomJustificationPoint() {
+            const list = document.getElementById('justification-list');
+            const newLi = document.createElement('li');
+            newLi.className = "flex gap-2 relative group";
+            newLi.innerHTML = `
+                <span class="text-sky-800 text-xs mt-0.5 select-none">■</span>
+                <div class="space-y-1 w-full">
+                    <p class="text-xs text-slate-800 leading-relaxed text-justify" contenteditable="true"><strong>New Focus Standard:</strong> Detailed analytical support statement in English.</p>
+                    <p class="text-xs text-slate-500 leading-relaxed text-justify" contenteditable="true"><strong>新增要素：</strong>补充学术和运作层面的客观中文阐述。</p>
+                </div>
+                <button onclick="this.parentNode.remove()" class="no-print absolute -right-6 top-0 opacity-0 group-hover:opacity-100 text-rose-500 text-xs font-bold hover:text-rose-700 transition" title="Delete Point">×</button>
+            `;
+            list.appendChild(newLi);
+            showToast("Added new justification bullet.");
+        }
+
+        // Action Notifications (Toast System)
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.innerText = message;
+            
+            if (isError) {
+                toast.classList.remove('bg-emerald-600');
+                toast.classList.add('bg-rose-600');
+            } else {
+                toast.classList.remove('bg-rose-600');
+                toast.classList.add('bg-emerald-600');
+            }
+            
+            toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3000);
+        }
+
+        // Dynamic Document/Text styling controller
+        function formatSelectedText(command, value = null) {
+            document.execCommand(command, false, value);
+        }
+
+        // Interactive dynamic text toolbar tracking selection
+        document.addEventListener('selectionchange', () => {
+            const selection = window.getSelection();
+            const toolbar = document.getElementById('text-toolbar');
+            
+            if (selection.isCollapsed || !selection.toString().trim()) {
+                toolbar.classList.remove('visible');
+                return;
+            }
+            
+            // Limit text styling interactions exclusively inside editable portions of memo paper
+            let container = selection.anchorNode;
+            let isValidSelection = false;
+            while (container) {
+                if (container.id === 'memo-paper') {
+                    isValidSelection = true;
+                    break;
+                }
+                container = container.parentNode;
+            }
+
+            if (!isValidSelection) {
+                toolbar.classList.remove('visible');
+                return;
+            }
+
+            const range = selection.getRangeAt(0);
+            const rect = range.getBoundingClientRect();
+            
+            toolbar.style.top = `${rect.top + window.scrollY - 45}px`;
+            toolbar.style.left = `${rect.left + window.scrollX + (rect.width / 2) - 80}px`;
+            toolbar.classList.add('visible');
+        });
+
+        // Fail-safe Letterhead handler
+        function handleLetterheadError() {
+            document.getElementById('academic-letterhead').style.display = 'none';
+            document.getElementById('fallback-letterhead').classList.remove('hidden');
+        }
+
+        // Save & Export clean HTML code blocks
+        function copyCleanHtmlToClipboard() {
+            const paper = document.getElementById('memo-paper');
+            const paperClone = paper.cloneNode(true);
+            
+            // Strip interactive design elements prior to code clipboard output
+            const editableElements = paperClone.querySelectorAll('[contenteditable]');
+            editableElements.forEach(el => el.removeAttribute('contenteditable'));
+            
+            const printDeleteButtons = paperClone.querySelectorAll('.no-print');
+            printDeleteButtons.forEach(btn => btn.remove());
+            
+            const rawOutput = paperClone.innerHTML;
+            
+            // Clipboard standard API helper
+            const scratchTextarea = document.createElement('textarea');
+            scratchTextarea.value = rawOutput;
+            document.body.appendChild(scratchTextarea);
+            scratchTextarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(scratchTextarea);
+            
+            showToast("Structured workspace HTML copied to clipboard!");
+            closeGoogleDocsModal();
+        }
+
+        // Global Operations
+        function triggerSystemPrint() { window.print(); }
+        function resetToDefaults() { window.location.reload(); }
+        function openGoogleDocsModal() { document.getElementById('google-docs-modal').classList.remove('hidden'); }
+        function closeGoogleDocsModal() { document.getElementById('google-docs-modal').classList.add('hidden'); }
+
+        window.onload = function() { 
+            renderRecipients(); 
+        };
+    </script>
+</body>
+</html>
